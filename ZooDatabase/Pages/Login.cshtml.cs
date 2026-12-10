@@ -10,11 +10,15 @@ namespace ZooDatabase.Pages;
 public class LoginModel : PageModel
 {
     private readonly IConfiguration _config;
+    private readonly ZooDatabase.Data.LoginThrottle _throttle;
 
-    public LoginModel(IConfiguration config)
+    public LoginModel(IConfiguration config, ZooDatabase.Data.LoginThrottle throttle)
     {
         _config = config;
+        _throttle = throttle;
     }
+
+    private const string WrongLogin = "Invalid username or password.";
 
     [BindProperty] public string Username { get; set; } = "";
     [BindProperty] public string Password { get; set; } = "";
@@ -32,6 +36,13 @@ public class LoginModel : PageModel
             return Page();
         }
 
+        // Too many wrong passwords for this username: wait before trying again
+        if (_throttle.IsLocked(Username))
+        {
+            ErrorMessage = "Too many tries. Wait 15 minutes, then try again.";
+            return Page();
+        }
+
         using var conn = new MySqlConnection(_config.GetConnectionString("ZooDb"));
         await conn.OpenAsync();
 
@@ -44,7 +55,8 @@ public class LoginModel : PageModel
         using var reader = await cmd.ExecuteReaderAsync();
         if (!await reader.ReadAsync())
         {
-            ErrorMessage = "Invalid username or password.";
+            _throttle.Failed(Username);
+            ErrorMessage = WrongLogin;
             return Page();
         }
 
@@ -56,9 +68,12 @@ public class LoginModel : PageModel
         // Check the typed password against the stored hash
         if (!BCrypt.Net.BCrypt.Verify(Password, hash))
         {
-            ErrorMessage = "Invalid username or password.";
+            _throttle.Failed(Username);
+            ErrorMessage = WrongLogin;
             return Page();
         }
+
+        _throttle.Succeeded(Username);
 
         // Record when they logged in
         using var update = new MySqlCommand(

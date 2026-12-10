@@ -19,6 +19,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 builder.Services.AddAuthorization();
 
+// Locks a username for 15 minutes after 5 wrong passwords, see Data/LoginThrottle.cs
+builder.Services.AddSingleton<ZooDatabase.Data.LoginThrottle>();
+
 // Shopping cart for the public website (kept on the server for 2 hours per visitor)
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
