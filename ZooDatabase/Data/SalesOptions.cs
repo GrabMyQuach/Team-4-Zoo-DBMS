@@ -30,9 +30,10 @@ public static class SalesOptions
     // Payment methods offered at a counter
     public static readonly string[] CounterPayments = { "Cash", "Credit Card", "Debit Card", "Mobile Pay" };
 
-    // Read-only visitors never see customer emails or phone numbers
+    // Only front-desk and office roles see customer emails or phone numbers
+    // (not volunteers, keepers, vets, guides or customers)
     public static bool CanSeeContact(ClaimsPrincipal user) =>
-        user.Identity?.IsAuthenticated == true && !user.IsInRole("Customer");
+        user.Identity?.IsAuthenticated == true && CanSell(user);
 
     public static readonly string[] PaymentMethods = { "Credit Card", "Debit Card", "Cash", "Mobile Pay", "PayPal" };
     public static readonly string[] AttractionStatuses = { "Open", "Closed", "Maintenance", "Closed for Season" };
